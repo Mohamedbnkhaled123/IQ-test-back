@@ -15,7 +15,7 @@ const env = {
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
   instapayHandle: process.env.INSTAPAY_HANDLE || '',
   instapayPhone: process.env.INSTAPAY_PHONE || '01116112173',
-  adminWhatsapp: process.env.ADMIN_WHATSAPP || '201000000000',
+  adminWhatsapp: process.env.ADMIN_WHATSAPP || '201116112173',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:4200',
   freePreviewMode: process.env.EXAM_FREE_PREVIEW_MODE === 'true' || (!hasMongoUri && process.env.EXAM_FREE_PREVIEW_MODE !== 'false'),
   adminNoPasswordMode: process.env.ADMIN_NO_PASSWORD_MODE !== 'false'

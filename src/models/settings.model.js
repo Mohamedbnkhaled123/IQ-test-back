@@ -15,7 +15,9 @@ const settingsSchema = new mongoose.Schema(
     iqBands: {
       lowMax: { type: Number, default: 89 },
       averageMax: { type: Number, default: 115 }
-    }
+    },
+    adminUsername: { type: String, default: '', trim: true },
+    adminPasswordHash: { type: String, default: '' }
   },
   { timestamps: true }
 );

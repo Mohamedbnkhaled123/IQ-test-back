@@ -14,6 +14,7 @@ const { DEFAULT_GEMINI_MODEL } = require('../src/services/gemini-receipt.service
 const { toStudentQuestionDTO, toFinalResultDTO } = require('../src/utils/sanitizer.util');
 const { startExam, submitExam } = require('../src/services/exam.service');
 const { evaluateAndRecordPayment } = require('../src/services/payment.service');
+const { loginAdmin, getAuthConfig } = require('../src/services/auth.service');
 const { uploadReceipt, uploadQuestionImage } = require('../src/middlewares/upload.middleware');
 
 describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
@@ -133,7 +134,7 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
 
     await assert.rejects(
       () => evaluateAndRecordPayment({
-        user, method: 'wallet', expectedAmount: 250, paymentType: 'self_purchase', file,
+        user, method: 'instapay', expectedAmount: 250, paymentType: 'self_purchase', file,
         deps: {
           Payment: MockPayment,
           verifyReceiptWithGemini: async () => ({
@@ -152,30 +153,30 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
     assert.equal(env.geminiModel, 'gemini-3.5-flash');
   });
 
-  it('exposes /api/auth/config and enforces strict admin credentials when ADMIN_NO_PASSWORD_MODE=false', async () => {
+  it('supports first-time admin credential setup, rejects wrong credentials, and allows demo login when enabled', async () => {
+    const fakeSettings = { adminUsername: '', adminPasswordHash: '' };
+    const getSettings = async () => fakeSettings;
+
+    const cfgBefore = await getAuthConfig({ getSettings });
+    assert.deepEqual(cfgBefore, { freePreviewMode: false, adminNoPasswordMode: false, adminConfigured: false });
+
+    await assert.rejects(() => loginAdmin({}, { getSettings }), (e) => e.statusCode === 400 && e.code === 'SETUP_REQUIRED');
+
+    const setupRes = await loginAdmin({ username: 'owner', password: 'StrongPass@1' }, { getSettings });
+    assert.equal(setupRes.admin.username, 'owner');
+    assert.equal(jwt.verify(setupRes.token, env.jwtSecret).role, 'admin');
+
+    const cfgAfter = await getAuthConfig({ getSettings });
+    assert.equal(cfgAfter.adminConfigured, true);
+
+    await assert.rejects(() => loginAdmin({ username: 'owner', password: 'wrong' }, { getSettings }), (e) => e.statusCode === 401);
+    const okLogin = await loginAdmin({ username: 'owner', password: 'StrongPass@1' }, { getSettings });
+    assert.equal(okLogin.admin.username, 'owner');
+
     const server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, resolve));
     try {
       const { port } = server.address();
-      const cfgResp = await fetch(`http://127.0.0.1:${port}/api/auth/config`);
-      const cfgBody = await cfgResp.json();
-      assert.equal(cfgResp.status, 200);
-      assert.deepEqual(cfgBody.data, { freePreviewMode: false, adminNoPasswordMode: false });
-
-      const emptyResp = await fetch(`http://127.0.0.1:${port}/api/auth/admin/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-      });
-      assert.equal(emptyResp.status, 401);
-
-      const badResp = await fetch(`http://127.0.0.1:${port}/api/auth/admin/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'admin', password: 'wrong-password' })
-      });
-      assert.equal(badResp.status, 401);
-
       env.adminNoPasswordMode = true;
       const demoResp = await fetch(`http://127.0.0.1:${port}/api/auth/admin/login`, {
         method: 'POST',

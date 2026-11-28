@@ -1,10 +1,12 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user.model');
 const { env } = require('../config/env');
 const { AppError } = require('../utils/app-error');
 const { normalizeArabicText, normalizePhone, calculateAge } = require('../utils/normalize.util');
 const { toUserDTO } = require('../utils/sanitizer.util');
-const { findOrCreateDemoUser, findDemoUser } = require('./demo-store.service');
+const { store, findOrCreateDemoUser, findDemoUser } = require('./demo-store.service');
+const { getOrCreateSettings } = require('./grant.service');
 
 function signUserToken(user) {
   const payload = { role: 'user', userId: user._id.toString() };
@@ -51,22 +53,58 @@ async function loginUser({ name, phone }) {
   return { token: signUserToken(user), user: toUserDTO(user) };
 }
 
-function getAuthConfig() {
+function hashAdminPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyAdminPassword(password, storedHash) {
+  const [salt, expectedHex] = String(storedHash || '').split(':');
+  if (!salt || !expectedHex || !password) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+}
+
+async function resolveAdminSettings(deps = {}) {
+  if (deps.getSettings) return deps.getSettings();
+  if (env.demoNoDbMode) return store.settings;
+  return getOrCreateSettings();
+}
+
+async function getAuthConfig(deps = {}) {
+  let adminConfigured = false;
+  if (!env.adminNoPasswordMode) {
+    const settings = await resolveAdminSettings(deps);
+    adminConfigured = Boolean(settings?.adminUsername && settings?.adminPasswordHash);
+  }
   return {
     freePreviewMode: env.freePreviewMode,
-    adminNoPasswordMode: env.adminNoPasswordMode
+    adminNoPasswordMode: env.adminNoPasswordMode,
+    adminConfigured
   };
 }
 
-function loginAdmin({ username = '', password = '' } = {}) {
-  if (!env.adminNoPasswordMode) {
-    if (!username || !password || username !== env.adminUsername || password !== env.adminPassword) {
-      throw new AppError('بيانات دخول الأدمن غير صحيحة', 401, 'INVALID_CREDENTIALS');
-    }
+async function loginAdmin({ username = '', password = '' } = {}, deps = {}) {
+  if (env.adminNoPasswordMode) {
+    const token = jwt.sign({ role: 'admin', username: 'admin' }, env.jwtSecret, { expiresIn: '30d' });
+    return { token, admin: { username: 'admin' } };
   }
-  const adminUsername = env.adminUsername;
-  const token = jwt.sign({ role: 'admin', username: adminUsername }, env.jwtSecret, { expiresIn: '12h' });
-  return { token, admin: { username: adminUsername } };
+  const settings = await resolveAdminSettings(deps);
+  const cleanUser = String(username || '').trim();
+  if (!settings.adminPasswordHash) {
+    if (cleanUser.length < 2 || String(password).length < 4) {
+      throw new AppError('أدخل اسم مستخدم (حرفان على الأقل) وكلمة مرور (4 أحرف على الأقل) لتعيين حساب الإدارة', 400, 'SETUP_REQUIRED');
+    }
+    settings.adminUsername = cleanUser;
+    settings.adminPasswordHash = hashAdminPassword(password);
+    if (typeof settings.save === 'function') await settings.save();
+  } else if (cleanUser !== settings.adminUsername || !verifyAdminPassword(password, settings.adminPasswordHash)) {
+    throw new AppError('بيانات دخول الأدمن غير صحيحة', 401, 'INVALID_CREDENTIALS');
+  }
+  const token = jwt.sign({ role: 'admin', username: settings.adminUsername }, env.jwtSecret, { expiresIn: '30d' });
+  return { token, admin: { username: settings.adminUsername } };
 }
 
 module.exports = { registerUser, loginUser, loginAdmin, getAuthConfig };

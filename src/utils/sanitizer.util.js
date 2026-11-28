@@ -87,8 +87,16 @@ function toUserDTO(user) {
   };
 }
 
+function toSettingsDTO(settings) {
+  if (!settings) return null;
+  const plain = typeof settings.toObject === 'function' ? settings.toObject() : { ...settings };
+  delete plain.adminPasswordHash;
+  return plain;
+}
+
 module.exports = {
   toStudentQuestionDTO,
   toFinalResultDTO,
-  toUserDTO
+  toUserDTO,
+  toSettingsDTO
 };

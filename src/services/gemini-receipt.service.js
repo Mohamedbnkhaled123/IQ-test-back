@@ -4,21 +4,23 @@ const { getPaymentConfig } = require('../config/payment.config');
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
 
-function buildReceiptPrompt({ method, expectedAmount, config }) {
-  const receiverInfo = method === 'instapay'
-    ? `InstaPay handle: ${config.instapayHandle} or phone: ${config.instapayPhone}`
-    : `Egyptian Mobile Wallet (${config.walletProvider}): ${config.walletNumber}`;
+function buildReceiptPrompt({ expectedAmount, config }) {
+  const receiverParts = [
+    config.instapayPhone ? `phone: ${config.instapayPhone}` : '',
+    config.instapayHandle ? `InstaPay handle: ${config.instapayHandle}` : ''
+  ].filter(Boolean);
+  const receiverInfo = receiverParts.join(' or ');
 
   return [
-    'You are a strict financial receipt fraud-detection system for Egyptian InstaPay and Mobile Wallets.',
-    `Expected payment method: ${method}. Expected receiver: ${receiverInfo}. Expected minimum amount: ${expectedAmount} EGP.`,
+    'You are a strict financial receipt fraud-detection system for Egyptian InstaPay transfers ONLY.',
+    `Expected payment method: instapay. Expected receiver: ${receiverInfo}. Expected minimum amount: ${expectedAmount} EGP.`,
     'Analyze the attached receipt image carefully for:',
-    '1. Is it an authentic InstaPay or Egyptian Telecom Wallet (Vodafone/Orange/Etisalat/WE Cash) completed transfer receipt?',
+    '1. Is it an authentic Egyptian InstaPay completed transfer receipt? (Reject mobile wallets or any other payment network.)',
     '2. Are there signs of Photoshop, AI generation, distorted Arabic glyphs, mismatched font weights, or pasted boxes over numbers?',
-    '3. Does the receiver match the expected receiver above? Does the transferred amount equal or exceed the expected amount?',
+    '3. Does the receiver match the expected InstaPay receiver above? Does the transferred amount equal or exceed the expected amount?',
     '4. Extract the exact numeric detectedAmount and unique transaction referenceId.',
     'Respond ONLY with JSON matching this exact schema:',
-    '{"isLikelyAuthentic":boolean,"aiConfidence":number,"detectedAmount":number,"detectedMethod":"instapay"|"wallet"|"other","receiverMismatch":boolean,"transactionStatus":"completed"|"pending"|"failed"|"unknown","referenceId":string|null,"reason":string}',
+    '{"isLikelyAuthentic":boolean,"aiConfidence":number,"detectedAmount":number,"detectedMethod":"instapay"|"other","receiverMismatch":boolean,"transactionStatus":"completed"|"pending"|"failed"|"unknown","referenceId":string|null,"reason":string}',
     'Write "reason" in clear polite Arabic explaining acceptance or the specific rejection issue.'
   ].join('\n');
 }

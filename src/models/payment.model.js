@@ -10,7 +10,7 @@ const paymentSchema = new mongoose.Schema(
     },
     expectedAmount: { type: Number, required: true, min: 0 },
     detectedAmount: { type: Number, default: 0 },
-    method: { type: String, enum: ['instapay', 'wallet'], required: true },
+    method: { type: String, enum: ['instapay'], default: 'instapay', required: true },
     referenceId: { type: String, trim: true, unique: true, sparse: true },
     isLikelyAuthentic: { type: Boolean, default: false },
     aiConfidence: { type: Number, default: 0 },

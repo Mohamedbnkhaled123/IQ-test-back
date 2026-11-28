@@ -4,8 +4,6 @@ function getPaymentConfig() {
   return {
     instapayHandle: env.instapayHandle,
     instapayPhone: env.instapayPhone,
-    walletNumber: env.walletNumber,
-    walletProvider: env.walletProvider,
     whatsappNumber: env.adminWhatsapp
   };
 }

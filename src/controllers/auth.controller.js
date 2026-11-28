@@ -12,12 +12,12 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const adminLogin = asyncHandler(async (req, res) => {
-  const data = authService.loginAdmin(req.body);
+  const data = await authService.loginAdmin(req.body);
   res.json({ success: true, data });
 });
 
 const getConfig = asyncHandler(async (_req, res) => {
-  const data = authService.getAuthConfig();
+  const data = await authService.getAuthConfig();
   res.json({ success: true, data });
 });
 

@@ -20,14 +20,14 @@ const nomineeSchema = z.object({
 });
 
 const verifySelfSchema = z.object({
-  method: z.enum(['instapay', 'wallet'], {
-    errorMap: () => ({ message: 'طريقة الدفع يجب أن تكون instapay أو wallet' })
+  method: z.literal('instapay', {
+    errorMap: () => ({ message: 'طريقة الدفع المتاحة حالياً هي InstaPay فقط' })
   })
 });
 
 const verifyBulkSchema = z.object({
-  method: z.enum(['instapay', 'wallet'], {
-    errorMap: () => ({ message: 'طريقة الدفع يجب أن تكون instapay أو wallet' })
+  method: z.literal('instapay', {
+    errorMap: () => ({ message: 'طريقة الدفع المتاحة حالياً هي InstaPay فقط' })
   }),
   nominees: z.preprocess(
     safeParseJsonArray,

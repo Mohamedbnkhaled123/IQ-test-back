@@ -5,7 +5,7 @@ const Attempt = require('../models/attempt.model');
 const Payment = require('../models/payment.model');
 const { env } = require('../config/env');
 const { AppError } = require('../utils/app-error');
-const { toUserDTO, toFinalResultDTO } = require('../utils/sanitizer.util');
+const { toUserDTO, toFinalResultDTO, toSettingsDTO } = require('../utils/sanitizer.util');
 const { getOrCreateSettings, createGrant } = require('./grant.service');
 const { store, getDemoAdminOverview } = require('./demo-store.service');
 
@@ -29,7 +29,7 @@ async function getAdminOverview() {
       totalPayments: payments.length,
       totalRevenue
     },
-    settings,
+    settings: toSettingsDTO(settings),
     users: users.map(toUserDTO),
     attempts: attempts.map((a) => toFinalResultDTO(a, a.userId)),
     grants,
@@ -76,18 +76,18 @@ async function deleteQuestion(questionId) {
 }
 
 async function getSettings() {
-  return getOrCreateSettings();
+  return toSettingsDTO(await getOrCreateSettings());
 }
 
 async function updateSettings(payload) {
   if (env.demoNoDbMode) {
     Object.assign(store.settings, payload);
-    return store.settings;
+    return toSettingsDTO(store.settings);
   }
   const settings = await getOrCreateSettings();
   Object.assign(settings, payload);
   await settings.save();
-  return settings;
+  return toSettingsDTO(settings);
 }
 
 async function createAdminGrant(payload) {

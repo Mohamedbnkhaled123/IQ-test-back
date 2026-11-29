@@ -94,9 +94,32 @@ function toSettingsDTO(settings) {
   return plain;
 }
 
+function toPublicWorksheetDTO(sheet) {
+  return {
+    _id: sheet._id,
+    slug: sheet.slug,
+    title: sheet.title,
+    titleEn: sheet.titleEn || '',
+    description: sheet.description || '',
+    ageGroup: sheet.ageGroup,
+    difficulty: sheet.difficulty,
+    exerciseCategory: sheet.exerciseCategory,
+    bundleType: sheet.bundleType,
+    skills: Array.isArray(sheet.skills) ? [...sheet.skills] : [],
+    previewFileId: sheet.previewFileId || '',
+    previewUrl: sheet.previewUrl,
+    coverImageUrl: sheet.coverImageUrl || '',
+    hasFullFile: Boolean(sheet.fullDownloadUrl),
+    price: Number(sheet.price) || 0,
+    pageCountLabel: sheet.pageCountLabel || '',
+    order: sheet.order
+  };
+}
+
 module.exports = {
   toStudentQuestionDTO,
   toFinalResultDTO,
   toUserDTO,
-  toSettingsDTO
+  toSettingsDTO,
+  toPublicWorksheetDTO
 };

@@ -4,6 +4,7 @@ const dotenv = require('dotenv');
 const { connectDB } = require('../config/db');
 const Settings = require('../models/settings.model');
 const Question = require('../models/question.model');
+const { seedWorksheets } = require('./seed-worksheets');
 
 const S1_TITLE = 'المهارات والتركيز والذاكرة البصرية';
 const S2_TITLE = 'الذكاء التخيلي والتفكير المنطقي';
@@ -742,8 +743,9 @@ async function seedExam() {
   await Question.bulkWrite(ops);
   const validKeys = EXAM_QUESTIONS.map((q) => ({ section: q.section, order: q.order }));
   await Question.deleteMany({ $nor: validKeys });
+  const worksheetsCount = await seedWorksheets();
 
-  return { settings, questionsCount: EXAM_QUESTIONS.length };
+  return { settings, questionsCount: EXAM_QUESTIONS.length, worksheetsCount };
 }
 
 async function runCli() {
@@ -752,7 +754,7 @@ async function runCli() {
   try {
     const result = await seedExam();
     console.log(
-      `Seed completed: settings=${result.settings.singletonKey}, questions=${result.questionsCount}`
+      `Seed completed: settings=${result.settings.singletonKey}, questions=${result.questionsCount}, worksheets=${result.worksheetsCount}`
     );
   } finally {
     await mongoose.connection.close();

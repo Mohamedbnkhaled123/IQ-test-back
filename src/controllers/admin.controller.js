@@ -1,4 +1,5 @@
 const adminService = require('../services/admin.service');
+const adminWorksheetService = require('../services/admin-worksheet.service');
 const { asyncHandler } = require('../utils/async-handler');
 
 const getOverview = asyncHandler(async (_req, res) => {
@@ -51,6 +52,31 @@ const deleteGrant = asyncHandler(async (req, res) => {
   res.json({ success: true, data });
 });
 
+const listWorksheets = asyncHandler(async (_req, res) => {
+  const data = await adminWorksheetService.listAdminWorksheets();
+  res.json({ success: true, data });
+});
+
+const createWorksheet = asyncHandler(async (req, res) => {
+  const data = await adminWorksheetService.createAdminWorksheet(req.body);
+  res.status(201).json({ success: true, data });
+});
+
+const updateWorksheet = asyncHandler(async (req, res) => {
+  const data = await adminWorksheetService.updateAdminWorksheet(req.params.id, req.body);
+  res.json({ success: true, data });
+});
+
+const deleteWorksheet = asyncHandler(async (req, res) => {
+  const data = await adminWorksheetService.deleteAdminWorksheet(req.params.id);
+  res.json({ success: true, data });
+});
+
+const grantWorksheet = asyncHandler(async (req, res) => {
+  const data = await adminWorksheetService.grantWorksheetAccess(req.body);
+  res.status(201).json({ success: true, data });
+});
+
 module.exports = {
   getOverview,
   listQuestions,
@@ -61,5 +87,10 @@ module.exports = {
   getSettings,
   updateSettings,
   createGrant,
-  deleteGrant
+  deleteGrant,
+  listWorksheets,
+  createWorksheet,
+  updateWorksheet,
+  deleteWorksheet,
+  grantWorksheet
 };

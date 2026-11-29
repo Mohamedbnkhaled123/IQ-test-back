@@ -1,11 +1,14 @@
 const zlib = require('zlib');
 const { DEFAULT_SETTINGS, EXAM_QUESTIONS } = require('../seed/seed-exam');
+const { WORKSHEET_CATALOG } = require('../seed/seed-worksheets');
 const { normalizeArabicText, normalizePhone, calculateAge } = require('../utils/normalize.util');
 const { toUserDTO } = require('../utils/sanitizer.util');
 
 const store = {
   settings: { ...DEFAULT_SETTINGS, iqBands: { ...DEFAULT_SETTINGS.iqBands } },
   questions: EXAM_QUESTIONS.map((q, idx) => ({ ...q, _id: `demo_q_${idx + 1}` })),
+  worksheets: WORKSHEET_CATALOG.map((w, idx) => ({ ...w, _id: `demo_ws_${idx + 1}` })),
+  worksheetGrants: [],
   users: [],
   attempts: new Map(),
   grants: [],

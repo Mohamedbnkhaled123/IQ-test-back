@@ -9,6 +9,11 @@ const {
   updateSettingsSchema,
   createGrantSchema
 } = require('../validators/admin.validator');
+const {
+  adminWorksheetSchema,
+  updateWorksheetSchema,
+  grantWorksheetSchema
+} = require('../validators/worksheet.validator');
 
 const router = express.Router();
 
@@ -24,5 +29,10 @@ router.get('/settings', adminController.getSettings);
 router.put('/settings', validate(updateSettingsSchema), adminController.updateSettings);
 router.post('/grants', validate(createGrantSchema), adminController.createGrant);
 router.delete('/grants/:id', adminController.deleteGrant);
+router.get('/worksheets', adminController.listWorksheets);
+router.post('/worksheets', validate(adminWorksheetSchema), adminController.createWorksheet);
+router.put('/worksheets/:id', validate(updateWorksheetSchema), adminController.updateWorksheet);
+router.delete('/worksheets/:id', adminController.deleteWorksheet);
+router.post('/worksheets/grant', validate(grantWorksheetSchema), adminController.grantWorksheet);
 
 module.exports = router;

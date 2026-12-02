@@ -37,6 +37,33 @@ const requireUser = asyncHandler(async (req, _res, next) => {
   next();
 });
 
+const optionalUser = asyncHandler(async (req, _res, next) => {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    req.user = null;
+    return next();
+  }
+  const token = header.slice(7).trim();
+  if (!token) {
+    req.user = null;
+    return next();
+  }
+  try {
+    const payload = jwt.verify(token, env.jwtSecret);
+    if (payload.role !== 'user' || !payload.userId) {
+      req.user = null;
+      return next();
+    }
+    const user = env.demoNoDbMode
+      ? resolveUserFromTokenPayload(payload)
+      : await User.findById(payload.userId);
+    req.user = user || null;
+  } catch {
+    req.user = null;
+  }
+  return next();
+});
+
 const requireAdmin = (req, _res, next) => {
   const token = extractBearerToken(req);
   const payload = verifyToken(token);
@@ -47,4 +74,4 @@ const requireAdmin = (req, _res, next) => {
   return next();
 };
 
-module.exports = { requireUser, requireAdmin };
+module.exports = { requireUser, optionalUser, requireAdmin };

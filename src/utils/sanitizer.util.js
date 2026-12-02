@@ -116,10 +116,40 @@ function toPublicWorksheetDTO(sheet) {
   };
 }
 
+function toPublicCourseDTO(course, stats = {}, isEnrolled = false) {
+  return {
+    _id: course._id,
+    slug: course.slug,
+    title: course.title,
+    description: course.description || '',
+    coverImageUrl: course.coverImageUrl || stats.fallbackCoverUrl || '',
+    price: Number(course.price) || 0,
+    order: Number(course.order) || 1,
+    lectureCount: Number(stats.lectureCount) || 0,
+    freeLectureCount: Number(stats.freeLectureCount) || 0,
+    isEnrolled: Boolean(isEnrolled)
+  };
+}
+
+function toPublicLectureDTO(lecture, canWatch = false) {
+  return {
+    _id: lecture._id,
+    courseId: lecture.courseId,
+    title: lecture.title,
+    description: lecture.description || '',
+    durationLabel: lecture.durationLabel || '',
+    order: Number(lecture.order) || 1,
+    isFree: Boolean(lecture.isFree),
+    canWatch: Boolean(canWatch)
+  };
+}
+
 module.exports = {
   toStudentQuestionDTO,
   toFinalResultDTO,
   toUserDTO,
   toSettingsDTO,
-  toPublicWorksheetDTO
+  toPublicWorksheetDTO,
+  toPublicCourseDTO,
+  toPublicLectureDTO
 };

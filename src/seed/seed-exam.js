@@ -18,7 +18,8 @@ const DEFAULT_SETTINGS = {
   retakeMultiplier: 2,
   iqScaleMin: 70,
   iqScaleMax: 145,
-  iqBands: { lowMax: 89, averageMax: 115 }
+  iqBands: { lowMax: 89, averageMax: 115 },
+  coursesSectionVisible: false
 };
 
 function makeQuestion(item) {

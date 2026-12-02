@@ -11,6 +11,7 @@ const examRoutes = require('./routes/exam.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const adminRoutes = require('./routes/admin.routes');
 const worksheetRoutes = require('./routes/worksheet.routes');
+const courseRoutes = require('./routes/course.routes');
 
 const app = express();
 const frontendDist = path.resolve(__dirname, '../../iq test front/dist/frontend/browser');
@@ -50,6 +51,7 @@ app.use('/api/exam', examRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/worksheets', worksheetRoutes);
+app.use('/api/courses', courseRoutes);
 
 app.use('/api/*', (_req, res) => {
   res.status(404).json({ success: false, message: 'المسار المطلوب غير موجود', code: 'NOT_FOUND' });

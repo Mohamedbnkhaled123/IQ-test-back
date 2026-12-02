@@ -55,7 +55,8 @@ const updateSettingsSchema = z.object({
       lowMax: z.coerce.number(),
       averageMax: z.coerce.number()
     })
-    .optional()
+    .optional(),
+  coursesSectionVisible: z.boolean().optional()
 });
 
 const createGrantSchema = z.object({

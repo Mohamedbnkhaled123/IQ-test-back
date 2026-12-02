@@ -5,7 +5,7 @@ const paymentSchema = new mongoose.Schema(
     buyerUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     paymentType: {
       type: String,
-      enum: ['self_purchase', 'bulk_purchase'],
+      enum: ['self_purchase', 'bulk_purchase', 'course_purchase'],
       required: true
     },
     expectedAmount: { type: Number, required: true, min: 0 },

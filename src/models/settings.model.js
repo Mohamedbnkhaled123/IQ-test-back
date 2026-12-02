@@ -16,6 +16,7 @@ const settingsSchema = new mongoose.Schema(
       lowMax: { type: Number, default: 89 },
       averageMax: { type: Number, default: 115 }
     },
+    coursesSectionVisible: { type: Boolean, default: false },
     adminUsername: { type: String, default: '', trim: true },
     adminPasswordHash: { type: String, default: '' }
   },

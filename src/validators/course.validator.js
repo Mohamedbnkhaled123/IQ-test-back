@@ -4,7 +4,7 @@ const safeCoverUrlSchema = z
   .string()
   .trim()
   .refine(
-    (val) => !val || /^https?:\/\//i.test(val) || val.startsWith('/'),
+    (val) => !val || /^https?:\/\//i.test(val) || /^\/(?!\/)/.test(val),
     'رابط صورة الغلاف يجب أن يبدأ بـ https:// أو http:// أو /'
   );
 

@@ -7,6 +7,23 @@ const worksheetQuerySchema = z.object({
   bundleType: z.enum(['one_skill_one_level', 'one_skill_all_levels', 'all_skills_bundle']).optional()
 });
 
+const safeOptionalUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => !val || /^https?:\/\//i.test(val) || /^\/(?!\/)/.test(val),
+    'الرابط يجب أن يبدأ بـ https:// أو http:// أو /'
+  );
+
+const safeRequiredUrlSchema = z
+  .string()
+  .trim()
+  .min(1, 'الرابط مطلوب')
+  .refine(
+    (val) => /^https?:\/\//i.test(val) || /^\/(?!\/)/.test(val),
+    'الرابط يجب أن يبدأ بـ https:// أو http:// أو /'
+  );
+
 const adminWorksheetSchema = z.object({
   slug: z.string().trim().min(2),
   title: z.string().trim().min(2),
@@ -18,9 +35,9 @@ const adminWorksheetSchema = z.object({
   bundleType: z.enum(['one_skill_one_level', 'one_skill_all_levels', 'all_skills_bundle']),
   skills: z.array(z.string().trim()).default([]),
   previewFileId: z.string().trim().default(''),
-  previewUrl: z.string().trim().min(1),
-  coverImageUrl: z.string().trim().default(''),
-  fullDownloadUrl: z.string().trim().default(''),
+  previewUrl: safeRequiredUrlSchema,
+  coverImageUrl: safeOptionalUrlSchema.default(''),
+  fullDownloadUrl: safeOptionalUrlSchema.default(''),
   price: z.coerce.number().min(0).default(0),
   pageCountLabel: z.string().trim().default('نسخة معاينة'),
   order: z.coerce.number().int().min(1).default(1),

@@ -26,7 +26,7 @@ function errorMiddleware(err, _req, res, _next) {
   }
   if (err instanceof multer.MulterError) {
     const message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'حجم الصورة يتجاوز الحد الأقصى المسموح (6 ميجابايت)'
+      ? 'حجم الصورة يتجاوز الحد الأقصى المسموح (4 ميجابايت)'
       : 'خطأ في رفع الملف';
     return res.status(400).json({ success: false, message, code: 'UPLOAD_ERROR' });
   }
@@ -37,8 +37,12 @@ function errorMiddleware(err, _req, res, _next) {
   if (err && err.name === 'CastError') {
     return res.status(400).json({ success: false, message: 'معرف غير صالح', code: 'INVALID_ID' });
   }
+  console.error('Unhandled API error:', err);
   const statusCode = err?.statusCode || 500;
-  const message = err?.message || 'حدث خطأ غير متوقع في الخادم';
+  const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+  const message = isProd && statusCode >= 500
+    ? 'حدث خطأ غير متوقع في الخادم'
+    : (err?.message || 'حدث خطأ غير متوقع في الخادم');
   return res.status(statusCode).json({ success: false, message });
 }
 

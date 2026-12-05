@@ -29,10 +29,10 @@ function normalizeGeminiResult(parsed, expectedMethod) {
   const confidence = Number(parsed?.aiConfidence) || 0;
   const detectedAmount = Number(parsed?.detectedAmount) || 0;
   const ref = parsed?.referenceId ? String(parsed.referenceId).trim() : null;
-  const methodMismatch = parsed?.detectedMethod && parsed.detectedMethod !== expectedMethod;
-  const notCompleted = parsed?.transactionStatus && parsed.transactionStatus !== 'completed';
-  const receiverMismatch = Boolean(parsed?.receiverMismatch) || Boolean(methodMismatch);
-  const isLikelyAuthentic = Boolean(parsed?.isLikelyAuthentic) && !notCompleted;
+  const methodMismatch = parsed?.detectedMethod !== expectedMethod;
+  const notCompleted = parsed?.transactionStatus !== 'completed';
+  const receiverMismatch = Boolean(parsed?.receiverMismatch) || methodMismatch;
+  const isLikelyAuthentic = Boolean(parsed?.isLikelyAuthentic) && !notCompleted && !methodMismatch;
   return {
     isLikelyAuthentic,
     aiConfidence: Math.max(0, Math.min(1, confidence)),
@@ -41,6 +41,12 @@ function normalizeGeminiResult(parsed, expectedMethod) {
     referenceId: ref || null,
     reason: parsed?.reason || (isLikelyAuthentic ? 'تم التحقق من الإيصال بنجاح' : 'تعذر التحقق من صحة الإيصال')
   };
+}
+
+function stripJsonFences(rawText) {
+  const trimmed = String(rawText || '').trim();
+  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1].trim() : trimmed;
 }
 
 async function verifyReceiptWithGemini({ buffer, mimetype, method, expectedAmount, client = null }) {
@@ -54,20 +60,32 @@ async function verifyReceiptWithGemini({ buffer, mimetype, method, expectedAmoun
       reason: 'خدمة التحقق التلقائي غير مفعلة حالياً، يرجى التواصل عبر واتساب للتفعيل اليدوي'
     };
   }
-  const ai = client || new GoogleGenAI({ apiKey: env.geminiApiKey });
-  const model = env.geminiModel || DEFAULT_GEMINI_MODEL;
-  const prompt = buildReceiptPrompt({ method, expectedAmount, config: getPaymentConfig() });
-  const response = await ai.models.generateContent({
-    model,
-    contents: [
-      prompt,
-      { inlineData: { mimeType: mimetype, data: buffer.toString('base64') } }
-    ],
-    config: { responseMimeType: 'application/json', temperature: 0.1 }
-  });
-  const rawText = typeof response.text === 'string' ? response.text : '{}';
-  const parsed = JSON.parse(rawText);
-  return normalizeGeminiResult(parsed, method);
+  try {
+    const ai = client || new GoogleGenAI({ apiKey: env.geminiApiKey });
+    const model = env.geminiModel || DEFAULT_GEMINI_MODEL;
+    const prompt = buildReceiptPrompt({ method, expectedAmount, config: getPaymentConfig() });
+    const response = await ai.models.generateContent({
+      model,
+      contents: [
+        prompt,
+        { inlineData: { mimeType: mimetype, data: buffer.toString('base64') } }
+      ],
+      config: { responseMimeType: 'application/json', temperature: 0.1 }
+    });
+    const rawText = typeof response.text === 'string' ? stripJsonFences(response.text) : '{}';
+    const parsed = JSON.parse(rawText);
+    return normalizeGeminiResult(parsed, method);
+  } catch (err) {
+    console.error('Receipt verification service error:', err);
+    return {
+      isLikelyAuthentic: false,
+      aiConfidence: 0,
+      detectedAmount: 0,
+      receiverMismatch: false,
+      referenceId: null,
+      reason: 'تعذر قراءة الإيصال تلقائياً حالياً، يرجى إعادة المحاولة أو التواصل عبر واتساب للتفعيل اليدوي'
+    };
+  }
 }
 
 module.exports = { verifyReceiptWithGemini, DEFAULT_GEMINI_MODEL };

@@ -1,6 +1,11 @@
 const Payment = require('../models/payment.model');
+const User = require('../models/user.model');
 const { AppError } = require('../utils/app-error');
-const { calculateNextAttemptPrice } = require('../utils/normalize.util');
+const {
+  calculateNextAttemptPrice,
+  normalizeArabicText,
+  normalizePhone
+} = require('../utils/normalize.util');
 const { getPaymentConfig, buildWhatsappUrl } = require('../config/payment.config');
 const { getOrCreateSettings, createGrant } = require('./grant.service');
 const { verifyReceiptWithGemini } = require('./gemini-receipt.service');
@@ -97,19 +102,35 @@ async function verifySelfPayment(user, { method, file }) {
 
 async function verifyBulkPayment(user, { method, nominees, file }) {
   const settings = await getOrCreateSettings();
-  const unitPrice = settings.baseExamPrice;
-  const expectedAmount = nominees.length * unitPrice;
+  const nomineePrices = await Promise.all(
+    nominees.map(async (nominee) => {
+      const normalizedName = normalizeArabicText(nominee.name);
+      const normalizedPhone = normalizePhone(nominee.phone);
+      const existing =
+        normalizedName && normalizedPhone
+          ? await User.findOne({ normalizedName, normalizedPhone }).select('completedAttemptsCount')
+          : null;
+      const completed = existing ? existing.completedAttemptsCount || 0 : 0;
+      const amount = calculateNextAttemptPrice(
+        completed,
+        settings.baseExamPrice,
+        settings.retakeMultiplier
+      );
+      return { nominee, amount };
+    })
+  );
+  const expectedAmount = nomineePrices.reduce((sum, item) => sum + item.amount, 0);
   const payment = await evaluateAndRecordPayment({
     user, method, expectedAmount, paymentType: 'bulk_purchase', file
   });
   const grants = await Promise.all(
-    nominees.map((nominee) => createGrant({
+    nomineePrices.map(({ nominee, amount }) => createGrant({
       nomineeName: nominee.name,
       nomineePhone: nominee.phone,
       source: 'user_purchase',
       buyerUserId: user._id,
       paymentId: payment._id,
-      amountPaid: unitPrice
+      amountPaid: amount
     }))
   );
   return { payment, grants };

@@ -14,6 +14,7 @@ const worksheetRoutes = require('./routes/worksheet.routes');
 const courseRoutes = require('./routes/course.routes');
 
 const app = express();
+app.set('trust proxy', 1);
 const frontendDist = path.resolve(__dirname, '../../iq test front/dist/frontend/browser');
 const allowedOrigins = new Set([
   ...String(env.corsOrigin || '').split(',').map((o) => o.trim()).filter(Boolean),

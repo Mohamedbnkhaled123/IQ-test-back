@@ -23,8 +23,12 @@ function normalizeArabicText(value) {
 
 function normalizePhone(phone) {
   let digits = normalizeDigits(phone).replace(/\D/g, '');
-  if (digits.startsWith('0020') && digits.length === 14) {
+  if (digits.startsWith('00200') && digits.length === 15) {
+    digits = digits.slice(4);
+  } else if (digits.startsWith('0020') && digits.length === 14) {
     digits = `0${digits.slice(4)}`;
+  } else if (digits.startsWith('200') && digits.length === 13) {
+    digits = digits.slice(2);
   } else if (digits.startsWith('20') && digits.length === 12) {
     digits = `0${digits.slice(2)}`;
   } else if (digits.startsWith('1') && digits.length === 10) {
@@ -48,8 +52,10 @@ function calculateAge(dateOfBirth, referenceDate = new Date()) {
 }
 
 function calculateNextAttemptPrice(completedAttemptsCount, baseExamPrice = 250, retakeMultiplier = 2) {
-  const base = Number(baseExamPrice) || 250;
-  const mult = Number(retakeMultiplier) || 2;
+  const parsedBase = Number(baseExamPrice);
+  const base = Number.isFinite(parsedBase) && parsedBase >= 0 ? parsedBase : 250;
+  const parsedMult = Number(retakeMultiplier);
+  const mult = Number.isFinite(parsedMult) && parsedMult >= 1 ? parsedMult : 2;
   return Number(completedAttemptsCount) >= 1 ? base * mult : base;
 }
 

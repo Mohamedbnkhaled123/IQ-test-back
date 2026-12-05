@@ -75,7 +75,9 @@ function encodeDemoResultId(resultDto) {
 function decodeDemoResultId(attemptId) {
   if (!attemptId || !attemptId.startsWith('demo.')) return null;
   try {
-    const raw = zlib.inflateRawSync(Buffer.from(attemptId.slice(5), 'base64url')).toString('utf8');
+    const raw = zlib
+      .inflateRawSync(Buffer.from(attemptId.slice(5), 'base64url'), { maxOutputLength: 256 * 1024 })
+      .toString('utf8');
     return JSON.parse(raw);
   } catch {
     return null;

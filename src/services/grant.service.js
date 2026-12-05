@@ -8,11 +8,11 @@ const { store } = require('./demo-store.service');
 
 async function getOrCreateSettings() {
   if (env.demoNoDbMode) return store.settings;
-  let settings = await Settings.findOne({ singletonKey: 'GLOBAL_SETTINGS' });
-  if (!settings) {
-    settings = await Settings.create({ singletonKey: 'GLOBAL_SETTINGS' });
-  }
-  return settings;
+  return Settings.findOneAndUpdate(
+    { singletonKey: 'GLOBAL_SETTINGS' },
+    { $setOnInsert: { singletonKey: 'GLOBAL_SETTINGS' } },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
 }
 
 async function findAvailableGrant(normalizedName, normalizedPhone) {

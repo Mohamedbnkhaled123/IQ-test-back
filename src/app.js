@@ -16,11 +16,11 @@ const courseRoutes = require('./routes/course.routes');
 const app = express();
 app.set('trust proxy', 1);
 const frontendDist = path.resolve(__dirname, '../../iq test front/dist/frontend/browser');
+const isProd = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
 const allowedOrigins = new Set([
   ...String(env.corsOrigin || '').split(',').map((o) => o.trim()).filter(Boolean),
   'https://iq-test-online.vercel.app',
-  'http://localhost:4200',
-  'http://localhost:8000'
+  ...(isProd ? [] : ['http://localhost:4200', 'http://localhost:8000'])
 ]);
 
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }));

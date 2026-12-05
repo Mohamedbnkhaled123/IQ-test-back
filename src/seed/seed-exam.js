@@ -729,7 +729,7 @@ const EXAM_QUESTIONS = [
 async function seedExam() {
   const settings = await Settings.findOneAndUpdate(
     { singletonKey: DEFAULT_SETTINGS.singletonKey },
-    { $set: DEFAULT_SETTINGS },
+    { $setOnInsert: DEFAULT_SETTINGS },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
 

@@ -35,10 +35,12 @@ async function deleteAdminWorksheet(id) {
     const idx = store.worksheets.findIndex((w) => w._id === id);
     if (idx === -1) throw new AppError('الشيت غير موجود', 404, 'NOT_FOUND');
     store.worksheets.splice(idx, 1);
+    store.worksheetGrants = store.worksheetGrants.filter((g) => String(g.worksheetId) !== String(id));
     return { deletedId: id };
   }
   const deleted = await Worksheet.findByIdAndDelete(id);
   if (!deleted) throw new AppError('الشيت غير موجود', 404, 'NOT_FOUND');
+  await WorksheetGrant.deleteMany({ worksheetId: deleted._id });
   return { deletedId: deleted._id };
 }
 

@@ -56,20 +56,32 @@ const questionPayloadSchema = z.object({
 
 const updateQuestionSchema = questionPayloadSchema.partial();
 
-const updateSettingsSchema = z.object({
-  examTitle: z.string().trim().min(2).optional(),
-  baseExamPrice: z.coerce.number().min(0).optional(),
-  retakeMultiplier: z.coerce.number().min(1).optional(),
-  iqScaleMin: z.coerce.number().min(10).optional(),
-  iqScaleMax: z.coerce.number().max(300).optional(),
-  iqBands: z
-    .object({
-      lowMax: z.coerce.number(),
-      averageMax: z.coerce.number()
-    })
-    .optional(),
-  coursesSectionVisible: z.boolean().optional()
-});
+const updateSettingsSchema = z
+  .object({
+    examTitle: z.string().trim().min(2).optional(),
+    baseExamPrice: z.coerce.number().min(0).optional(),
+    retakeMultiplier: z.coerce.number().min(1).optional(),
+    iqScaleMin: z.coerce.number().min(10).optional(),
+    iqScaleMax: z.coerce.number().max(300).optional(),
+    iqBands: z
+      .object({
+        lowMax: z.coerce.number(),
+        averageMax: z.coerce.number()
+      })
+      .optional(),
+    coursesSectionVisible: z.boolean().optional()
+  })
+  .refine(
+    (d) =>
+      d.iqScaleMin === undefined ||
+      d.iqScaleMax === undefined ||
+      d.iqScaleMin < d.iqScaleMax,
+    { message: 'الحد الأدنى لمقياس الذكاء يجب أن يكون أصغر من الحد الأقصى' }
+  )
+  .refine(
+    (d) => !d.iqBands || d.iqBands.lowMax < d.iqBands.averageMax,
+    { message: 'حد الذكاء المنخفض يجب أن يكون أصغر من حد الذكاء المتوسط' }
+  );
 
 const createGrantSchema = z.object({
   nomineeName: z.string().trim().min(2, 'الاسم مطلوب'),

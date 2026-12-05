@@ -100,12 +100,12 @@ async function createAdminGrant(payload) {
 }
 
 async function deleteAdminGrant(grantId) {
-  const grant = await ExamGrant.findById(grantId);
-  if (!grant) throw new AppError('التذكرة غير موجودة', 404, 'NOT_FOUND');
-  if (grant.status !== 'available') {
+  const deleted = await ExamGrant.findOneAndDelete({ _id: grantId, status: 'available' });
+  if (!deleted) {
+    const existing = await ExamGrant.findById(grantId).select('status');
+    if (!existing) throw new AppError('التذكرة غير موجودة', 404, 'NOT_FOUND');
     throw new AppError('لا يمكن حذف تذكرة مستخدمة أو قيد الاستخدام', 400, 'GRANT_IN_USE');
   }
-  await grant.deleteOne();
   return { deletedId: grantId };
 }
 

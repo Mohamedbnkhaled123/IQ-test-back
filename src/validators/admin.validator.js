@@ -13,12 +13,24 @@ const optionSchema = z.object({
   traitImpacts: z.array(traitImpactSchema).default([])
 });
 
+const SAFE_QUESTION_IMAGE_RE = /^(https?:\/\/|\/(?!\/)|data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$)/i;
+
+const questionImageUrlSchema = z
+  .string()
+  .trim()
+  .nullable()
+  .optional()
+  .refine(
+    (val) => !val || SAFE_QUESTION_IMAGE_RE.test(val),
+    { message: 'رابط صورة السؤال غير صالح' }
+  );
+
 const questionPayloadSchema = z.object({
   section: z.coerce.number().int().min(1).max(4),
   sectionTitle: z.string().trim().min(1),
   order: z.coerce.number().int().min(1),
   prompt: z.string().trim().min(1),
-  imageUrl: z.string().trim().nullable().optional(),
+  imageUrl: questionImageUrlSchema,
   questionType: z.enum(['mcq', 'text', 'memory_preview', 'memory_grid', 'canvas_connect']),
   inputConstraint: z.enum(['any', 'numbers_only', 'letters_only']).default('any'),
   timeLimitSeconds: z.coerce.number().int().min(1).max(600),

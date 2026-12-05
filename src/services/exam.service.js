@@ -69,6 +69,22 @@ async function startExam(user, deps = {}) {
   const AttemptModel = deps.Attempt || Attempt;
   const getSettingsFn = deps.getOrCreateSettings || getOrCreateSettings;
 
+  const existingInProgress = await AttemptModel.findOne({ userId: user._id, status: 'in_progress' });
+  if (existingInProgress) {
+    const [settings, questions] = await Promise.all([
+      getSettingsFn(),
+      QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
+    ]);
+    return {
+      attemptId: existingInProgress._id,
+      grantId: existingInProgress.grantId,
+      startedAt: existingInProgress.startedAt,
+      examTitle: settings.examTitle,
+      resumed: true,
+      questions: questions.map(toStudentQuestionDTO)
+    };
+  }
+
   const grant = await reserveOrCreatePreviewGrant(user, GrantModel, deps);
   try {
     const [settings, questions] = await Promise.all([
@@ -118,8 +134,7 @@ async function submitExam(user, attemptId, answers, deps = {}) {
     QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
   ]);
   const scored = scoreExam({ questions, answers, settings });
-
-  Object.assign(attempt, {
+  const updatePayload = {
     answers: scored.gradedAnswers,
     sectionScores: scored.sectionScores,
     rawScore: scored.rawScore,
@@ -129,13 +144,21 @@ async function submitExam(user, attemptId, answers, deps = {}) {
     personalityProfile: scored.personalityProfile,
     status: 'submitted',
     submittedAt: new Date()
-  });
-  await attempt.save();
+  };
+
+  const finalized = await AttemptModel.findOneAndUpdate(
+    { _id: attemptId, userId: user._id, status: 'in_progress' },
+    { $set: updatePayload },
+    { new: true }
+  );
+  if (!finalized) {
+    throw new AppError('تم تسليم هذا الاختبار بالفعل', 409, 'ALREADY_SUBMITTED');
+  }
   await Promise.all([
-    consumeGrant(attempt.grantId, attempt._id, GrantModel),
+    consumeGrant(finalized.grantId, finalized._id, GrantModel),
     UserModel.findByIdAndUpdate(user._id, { $inc: { completedAttemptsCount: 1 } })
   ]);
-  return { attemptId: attempt._id };
+  return { attemptId: finalized._id };
 }
 
 async function getAttemptResult(user, attemptId) {

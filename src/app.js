@@ -37,10 +37,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
     data: {
-      status: 'ok',
-      hasMongoEnv: Boolean(process.env.MONGODB_URI),
-      freePreviewMode: env.freePreviewMode,
-      adminNoPasswordMode: env.adminNoPasswordMode
+      status: 'ok'
     }
   });
 });

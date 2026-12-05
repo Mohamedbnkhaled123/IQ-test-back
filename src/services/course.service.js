@@ -24,9 +24,16 @@ function buildGrantUserConditions(user) {
   }
   const normPhone = user.normalizedPhone || normalizePhone(user.phone);
   if (normPhone) {
-    conditions.push({ normalizedPhone: normPhone });
+    conditions.push({ userId: null, normalizedPhone: normPhone });
   }
   return conditions;
+}
+
+function matchesDemoGrant(grant, user, normPhone) {
+  if (grant.userId) {
+    return Boolean(user._id) && String(grant.userId) === String(user._id);
+  }
+  return Boolean(normPhone) && grant.normalizedPhone === normPhone;
 }
 
 async function getCoursesPublicConfig(deps = {}) {
@@ -47,13 +54,16 @@ async function hasActiveCourseGrant(courseId, user, deps = {}) {
   const demoMode = deps.demoNoDbMode ?? env.demoNoDbMode;
   const normPhone = user.normalizedPhone || normalizePhone(user.phone);
   if (demoMode) {
-    return store.courseGrants.some(
+    const matched = store.courseGrants.find(
       (g) =>
         String(g.courseId) === String(courseId) &&
         g.status === 'available' &&
-        ((Boolean(g.userId && user._id) && String(g.userId) === String(user._id)) ||
-          (Boolean(normPhone) && g.normalizedPhone === normPhone))
+        matchesDemoGrant(g, user, normPhone)
     );
+    if (matched && !matched.userId && user._id) {
+      matched.userId = user._id;
+    }
+    return Boolean(matched);
   }
   const GrantModel = deps.CourseGrant || CourseGrant;
   const orConditions = buildGrantUserConditions(user);
@@ -63,6 +73,9 @@ async function hasActiveCourseGrant(courseId, user, deps = {}) {
     status: 'available',
     $or: orConditions
   });
+  if (grant && !grant.userId && user._id && typeof GrantModel.updateOne === 'function') {
+    await GrantModel.updateOne({ _id: grant._id, userId: null }, { $set: { userId: user._id } });
+  }
   return Boolean(grant);
 }
 
@@ -86,8 +99,7 @@ async function getUserEnrolledCourseIds(user, courseIds, deps = {}) {
       (g) =>
         allowedIds.has(String(g.courseId)) &&
         g.status === 'available' &&
-        ((Boolean(g.userId && user._id) && String(g.userId) === String(user._id)) ||
-          (Boolean(normPhone) && g.normalizedPhone === normPhone))
+        matchesDemoGrant(g, user, normPhone)
     );
     return new Set(hits.map((g) => String(g.courseId)));
   }

@@ -16,16 +16,18 @@ async function getPaymentInfo() {
   };
 }
 
-function buildRejectionReason(ai, expectedAmount) {
+function buildRejectionReason(ai, expectedAmount, missingReference = false) {
   if (ai.receiverMismatch) return 'بيانات المستلم في الإيصال لا تطابق رقم الاستلام المعتمد';
   if (ai.detectedAmount < expectedAmount) return `المبلغ المحول (${ai.detectedAmount}) أقل من المطلوب (${expectedAmount} ج.م)`;
   if (!ai.isLikelyAuthentic || ai.aiConfidence < 0.75) return ai.reason || 'لم يتم التأكد من صحة الإيصال';
+  if (missingReference) return 'تعذر استخراج الرقم المرجعي للعملية من الإيصال، يرجى رفع صورة أوضح للتحويل';
   return ai.reason || 'تعذر التحقق من الإيصال';
 }
 
 async function assertNoDuplicateReference(referenceId, PaymentModel = Payment) {
-  if (!referenceId) return;
-  const existing = await PaymentModel.findOne({ referenceId: String(referenceId).trim() });
+  const cleanRef = referenceId ? String(referenceId).trim() : '';
+  if (!cleanRef) return;
+  const existing = await PaymentModel.findOne({ referenceId: cleanRef, status: 'verified' });
   if (existing) {
     throw new AppError('تم استخدام رقم العملية المرجعي هذا من قبل', 409, 'DUPLICATE_REFERENCE_ID');
   }
@@ -38,10 +40,17 @@ async function evaluateAndRecordPayment({ user, method, expectedAmount, paymentT
   const verifyFn = deps.verifyReceiptWithGemini || verifyReceiptWithGemini;
   const PaymentModel = deps.Payment || Payment;
   const ai = await verifyFn({ buffer: file.buffer, mimetype: file.mimetype, method, expectedAmount });
-  await assertNoDuplicateReference(ai.referenceId, PaymentModel);
+  const cleanReferenceId = ai.referenceId ? String(ai.referenceId).trim() : '';
+  await assertNoDuplicateReference(cleanReferenceId, PaymentModel);
 
-  const isRejected = !ai.isLikelyAuthentic || ai.aiConfidence < 0.75 || ai.detectedAmount < expectedAmount || ai.receiverMismatch;
-  const reason = isRejected ? buildRejectionReason(ai, expectedAmount) : ai.reason;
+  const missingReference = !cleanReferenceId;
+  const isRejected =
+    !ai.isLikelyAuthentic ||
+    ai.aiConfidence < 0.75 ||
+    ai.detectedAmount < expectedAmount ||
+    ai.receiverMismatch ||
+    missingReference;
+  const reason = isRejected ? buildRejectionReason(ai, expectedAmount, missingReference) : ai.reason;
   const paymentDoc = {
     buyerUserId: user._id,
     paymentType,
@@ -53,7 +62,9 @@ async function evaluateAndRecordPayment({ user, method, expectedAmount, paymentT
     aiReason: reason,
     status: isRejected ? 'rejected' : 'verified'
   };
-  if (ai.referenceId) paymentDoc.referenceId = ai.referenceId;
+  if (!isRejected && cleanReferenceId) {
+    paymentDoc.referenceId = cleanReferenceId;
+  }
 
   const payment = await PaymentModel.create(paymentDoc);
   if (isRejected) {

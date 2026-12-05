@@ -87,8 +87,9 @@ async function getDashboardData(user) {
       purchasedGrants: []
     };
   }
-  const [availableGrant, attempts, purchased] = await Promise.all([
+  const [availableGrant, inProgressAttempt, attempts, purchased] = await Promise.all([
     findAvailableGrant(user.normalizedName, user.normalizedPhone),
+    Attempt.findOne({ userId: user._id, status: 'in_progress' }).sort({ startedAt: -1 }),
     Attempt.find({ userId: user._id, status: 'submitted' }).sort({ submittedAt: -1 }),
     ExamGrant.find({ buyerUserId: user._id, source: 'user_purchase' })
       .populate('attemptId')
@@ -103,7 +104,8 @@ async function getDashboardData(user) {
   );
   return {
     user: toUserDTO(user),
-    hasAvailableGrant: Boolean(availableGrant) || env.freePreviewMode,
+    hasAvailableGrant: Boolean(availableGrant || inProgressAttempt) || env.freePreviewMode,
+    hasInProgressAttempt: Boolean(inProgressAttempt),
     availableGrant,
     nextAttemptPrice,
     baseExamPrice,

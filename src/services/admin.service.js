@@ -110,10 +110,11 @@ async function deleteAdminGrant(grantId) {
 }
 
 function resolveUploadedImage(file) {
-  if (!file || !file.filename) {
+  if (!file || !file.buffer || !file.mimetype) {
     throw new AppError('يرجى اختيار صورة صالحة للرفع', 400, 'IMAGE_REQUIRED');
   }
-  return { imageUrl: `/exam-images/${file.filename}` };
+  const base64 = file.buffer.toString('base64');
+  return { imageUrl: `data:${file.mimetype};base64,${base64}` };
 }
 
 module.exports = {

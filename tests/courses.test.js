@@ -337,6 +337,13 @@ describe('Courses & Protected Lectures', () => {
       assert.equal(latePlay.body.data.youtubeVideoId, 'CourseBVid1');
       assert.deepEqual(latePlay.body.data.watermark, { name: 'ندى حسن', phone: '+201234567890' });
 
+      // Another user registering with the SAME phone after grant was claimed must NOT hijack paid access
+      const phoneHijacker = { _id: 'demo_u_hijack', name: 'شخص مختلف', phone: '01234567890', normalizedPhone: '01234567890' };
+      await assert.rejects(
+        () => issueLecturePlayback(cB.body.data._id, lecB.body.data._id, phoneHijacker),
+        (err) => err.statusCode === 402 && err.code === 'PAYMENT_REQUIRED'
+      );
+
       // Another user with null/missing _id and different phone must NOT match null userId grant
       const stranger = { _id: null, name: 'غريب', phone: '01555555555', normalizedPhone: '01555555555' };
       await assert.rejects(

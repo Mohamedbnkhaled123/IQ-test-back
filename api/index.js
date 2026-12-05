@@ -2,7 +2,7 @@ const { env } = require('../src/config/env');
 const { connectDB } = require('../src/config/db');
 const app = require('../src/app');
 
-const PUBLIC_NO_DB_PATHS = ['/', '/api/health', '/api/auth/config'];
+const PUBLIC_NO_DB_PATHS = ['/', '/api/health'];
 
 module.exports = async (req, res) => {
   const pathOnly = (req.url || '/').split('?')[0];
@@ -10,11 +10,11 @@ module.exports = async (req, res) => {
     try {
       await connectDB();
     } catch (err) {
+      console.error('Database connection failed:', err);
       return res.status(503).json({
         success: false,
-        message: 'تعذر الاتصال بقاعدة البيانات، يرجى مراجعة إعدادات MONGODB_URI في Vercel',
-        code: 'DB_CONNECTION_FAILED',
-        detail: err?.message || 'Database connection failed'
+        message: 'تعذر الاتصال بقاعدة البيانات مؤقتاً، يرجى المحاولة بعد قليل',
+        code: 'DB_CONNECTION_FAILED'
       });
     }
   }

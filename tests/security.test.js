@@ -8,6 +8,7 @@ const http = require('node:http');
 const jwt = require('jsonwebtoken');
 const app = require('../src/app');
 const User = require('../src/models/user.model');
+const Attempt = require('../src/models/attempt.model');
 const ExamGrant = require('../src/models/exam-grant.model');
 const { env } = require('../src/config/env');
 const { DEFAULT_GEMINI_MODEL } = require('../src/services/gemini-receipt.service');
@@ -44,8 +45,10 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
 
   it('returns 402 PAYMENT_REQUIRED from POST /api/exam/start when no available grant exists', async () => {
     const origFindById = User.findById;
+    const origAttemptFindOne = Attempt.findOne;
     const origFindOneAndUpdate = ExamGrant.findOneAndUpdate;
     User.findById = async (id) => ({ _id: id, normalizedName: 'احمد', normalizedPhone: '01012345678', completedAttemptsCount: 0 });
+    Attempt.findOne = async () => null;
     ExamGrant.findOneAndUpdate = async () => null;
     const token = jwt.sign({ role: 'user', userId: 'u1' }, env.jwtSecret);
     const server = http.createServer(app);
@@ -62,16 +65,19 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
       assert.equal(body.code, 'PAYMENT_REQUIRED');
     } finally {
       User.findById = origFindById;
+      Attempt.findOne = origAttemptFindOne;
       ExamGrant.findOneAndUpdate = origFindOneAndUpdate;
       await new Promise((resolve) => server.close(resolve));
     }
   });
 
-  it('reserves grant atomically available -> in_use -> consumed and increments user attempts', async () => {
+  it('reserves grant atomically, resumes in_progress attempts, and blocks double submit', async () => {
     let grantState = 'available';
+    let reserveCalls = 0;
     let userIncrements = 0;
     const MockGrant = {
       findOneAndUpdate: async (query, update) => {
+        reserveCalls += 1;
         assert.equal(query.status, 'available');
         assert.equal(update.$set.status, 'in_use');
         grantState = 'in_use';
@@ -82,10 +88,22 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
         return { _id: 'g1', status: grantState };
       }
     };
-    const mockAttempt = { _id: 'att1', userId: 'u1', grantId: 'g1', status: 'in_progress', save: async () => {} };
+    let storedAttempt = null;
     const MockAttempt = {
-      create: async (doc) => ({ ...doc, _id: 'att1' }),
-      findOne: async () => mockAttempt
+      create: async (doc) => {
+        storedAttempt = { ...doc, _id: 'att1' };
+        return storedAttempt;
+      },
+      findOne: async (q) => {
+        if (!storedAttempt) return null;
+        if (q.status && storedAttempt.status !== q.status) return null;
+        return storedAttempt;
+      },
+      findOneAndUpdate: async (q, upd) => {
+        if (!storedAttempt || storedAttempt.status !== q.status) return null;
+        Object.assign(storedAttempt, upd.$set);
+        return storedAttempt;
+      }
     };
     const MockQuestion = {
       find: () => ({ sort: async () => [{ _id: 'q1', section: 1, sectionTitle: 'S1', order: 1, prompt: 'P', questionType: 'text', points: 2, acceptedAnswers: ['12'], timeLimitSeconds: 7 }] })
@@ -101,6 +119,16 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
     });
     assert.equal(started.attemptId, 'att1');
     assert.equal(grantState, 'in_use');
+    assert.equal(reserveCalls, 1);
+
+    // Calling startExam again while in_progress must resume without consuming a second grant
+    const resumed = await startExam(user, {
+      ExamGrant: MockGrant, Question: MockQuestion, Attempt: MockAttempt,
+      getOrCreateSettings: async () => ({ examTitle: 'Test' })
+    });
+    assert.equal(resumed.attemptId, 'att1');
+    assert.equal(resumed.resumed, true);
+    assert.equal(reserveCalls, 1);
 
     await submitExam(user, 'att1', [{ questionId: 'q1', answer: '12' }], {
       ExamGrant: MockGrant, Question: MockQuestion, Attempt: MockAttempt, User: MockUser,
@@ -108,15 +136,29 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
     });
     assert.equal(grantState, 'consumed');
     assert.equal(userIncrements, 1);
+
+    await assert.rejects(
+      () => submitExam(user, 'att1', [{ questionId: 'q1', answer: '12' }], {
+        ExamGrant: MockGrant, Question: MockQuestion, Attempt: MockAttempt, User: MockUser,
+        getOrCreateSettings: async () => ({ iqScaleMin: 70, iqScaleMax: 145, iqBands: { lowMax: 89, averageMax: 115 } })
+      }),
+      (err) => err.statusCode === 409 && err.code === 'ALREADY_SUBMITTED'
+    );
+    assert.equal(userIncrements, 1);
   });
 
-  it('rejects duplicate referenceId with 409 and low-confidence receipts with 422 + whatsappUrl', async () => {
+  it('rejects duplicate verified referenceId with 409, missing referenceId with 422, and does not burn rejected referenceId', async () => {
     const user = { _id: 'u1', name: 'أحمد', phone: '01012345678' };
     const file = { buffer: Buffer.from('fake-img'), mimetype: 'image/jpeg' };
-    const seenRefs = new Set(['REF-123']);
+    const savedDocs = [{ _id: 'p0', referenceId: 'REF-123', status: 'verified' }];
     const MockPayment = {
-      findOne: async ({ referenceId }) => (seenRefs.has(referenceId) ? { _id: 'p0', referenceId } : null),
-      create: async (doc) => ({ ...doc, _id: 'p1' })
+      findOne: async ({ referenceId, status }) =>
+        savedDocs.find((d) => d.referenceId === referenceId && (!status || d.status === status)) || null,
+      create: async (doc) => {
+        const created = { ...doc, _id: `p_${savedDocs.length + 1}` };
+        savedDocs.push(created);
+        return created;
+      }
     };
 
     await assert.rejects(
@@ -132,23 +174,51 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
       (err) => err.statusCode === 409 && err.code === 'DUPLICATE_REFERENCE_ID'
     );
 
+    // Missing referenceId must be rejected (prevents infinite replay)
     await assert.rejects(
       () => evaluateAndRecordPayment({
         user, method: 'instapay', expectedAmount: 250, paymentType: 'self_purchase', file,
         deps: {
           Payment: MockPayment,
           verifyReceiptWithGemini: async () => ({
-            isLikelyAuthentic: false, aiConfidence: 0.4, detectedAmount: 250, receiverMismatch: false, referenceId: 'REF-NEW', reason: 'صورة غير واضحة'
+            isLikelyAuthentic: true, aiConfidence: 0.95, detectedAmount: 250, receiverMismatch: false, referenceId: null, reason: 'ok'
+          })
+        }
+      }),
+      (err) => err.statusCode === 422 && err.code === 'RECEIPT_REJECTED'
+    );
+
+    // Rejected receipt must NOT burn its referenceId so user can retry with clearer screenshot
+    await assert.rejects(
+      () => evaluateAndRecordPayment({
+        user, method: 'instapay', expectedAmount: 250, paymentType: 'self_purchase', file,
+        deps: {
+          Payment: MockPayment,
+          verifyReceiptWithGemini: async () => ({
+            isLikelyAuthentic: false, aiConfidence: 0.4, detectedAmount: 250, receiverMismatch: false, referenceId: 'REF-RETRY', reason: 'صورة غير واضحة'
           })
         }
       }),
       (err) => err.statusCode === 422 && Boolean(err.extra.whatsappUrl) && err.extra.reason === 'صورة غير واضحة'
     );
+    assert.equal(savedDocs[savedDocs.length - 1].referenceId, undefined);
+
+    const retryOk = await evaluateAndRecordPayment({
+      user, method: 'instapay', expectedAmount: 250, paymentType: 'self_purchase', file,
+      deps: {
+        Payment: MockPayment,
+        verifyReceiptWithGemini: async () => ({
+          isLikelyAuthentic: true, aiConfidence: 0.95, detectedAmount: 250, receiverMismatch: false, referenceId: 'REF-RETRY', reason: 'ok'
+        })
+      }
+    });
+    assert.equal(retryOk.status, 'verified');
+    assert.equal(retryOk.referenceId, 'REF-RETRY');
   });
 
-  it('enforces RAM-only multer memoryStorage for receipts and gemini-3.5-flash default', () => {
+  it('enforces RAM-only multer memoryStorage for both receipts and question images', () => {
     assert.equal(uploadReceipt.storage.constructor.name, 'MemoryStorage');
-    assert.equal(uploadQuestionImage.storage.constructor.name, 'DiskStorage');
+    assert.equal(uploadQuestionImage.storage.constructor.name, 'MemoryStorage');
     assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash');
     assert.equal(env.geminiModel, 'gemini-3.5-flash');
   });

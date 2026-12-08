@@ -13,7 +13,7 @@ const ExamGrant = require('../src/models/exam-grant.model');
 const { env } = require('../src/config/env');
 const { DEFAULT_GEMINI_MODEL } = require('../src/services/gemini-receipt.service');
 const { toStudentQuestionDTO, toFinalResultDTO } = require('../src/utils/sanitizer.util');
-const { startExam, submitExam } = require('../src/services/exam.service');
+const { startExam, submitExam, getPublicExamSummary } = require('../src/services/exam.service');
 const { evaluateAndRecordPayment } = require('../src/services/payment.service');
 const { loginAdmin, getAuthConfig } = require('../src/services/auth.service');
 const { uploadReceipt, uploadQuestionImage } = require('../src/middlewares/upload.middleware');
@@ -221,6 +221,23 @@ describe('Security, DTOs, Grants, Payments, and Multer RAM-only checks', () => {
     assert.equal(uploadQuestionImage.storage.constructor.name, 'MemoryStorage');
     assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash');
     assert.equal(env.geminiModel, 'gemini-3.5-flash');
+  });
+
+  it('computes dynamic per-section duration summary from active DB questions without leaking content', async () => {
+    const mockQuestions = [
+      { section: 1, timeLimitSeconds: 10, prompt: 'secret1', acceptedAnswers: ['a'] },
+      { section: 1, timeLimitSeconds: 60, prompt: 'secret2', acceptedAnswers: ['b'] },
+      { section: 3, timeLimitSeconds: 150, prompt: 'secret3', acceptedAnswers: ['c'] }
+    ];
+    const MockQuestion = {
+      find: () => ({ select: () => ({ lean: async () => mockQuestions }) })
+    };
+    const summary = await getPublicExamSummary({ demoNoDbMode: false, Question: MockQuestion });
+    assert.deepEqual(summary, [
+      { section: 1, questionCount: 2, totalSeconds: 70 },
+      { section: 3, questionCount: 1, totalSeconds: 150 }
+    ]);
+    assert.equal(JSON.stringify(summary).includes('secret'), false);
   });
 
   it('supports first-time admin credential setup, rejects wrong credentials, and allows demo login when enabled', async () => {

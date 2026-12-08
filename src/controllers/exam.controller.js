@@ -16,4 +16,9 @@ const getResult = asyncHandler(async (req, res) => {
   res.json({ success: true, data });
 });
 
-module.exports = { startExam, submitExam, getResult };
+const getSummary = asyncHandler(async (_req, res) => {
+  const data = await examService.getPublicExamSummary();
+  res.json({ success: true, data });
+});
+
+module.exports = { startExam, submitExam, getResult, getSummary };

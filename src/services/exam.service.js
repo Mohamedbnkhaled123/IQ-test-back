@@ -181,4 +181,23 @@ async function getAttemptResult(user, attemptId) {
   return toFinalResultDTO(attempt, attempt.userId);
 }
 
-module.exports = { startExam, submitExam, getAttemptResult };
+async function getPublicExamSummary(deps = {}) {
+  const demoMode = deps.demoNoDbMode ?? env.demoNoDbMode;
+  const QuestionModel = deps.Question || Question;
+  const activeQuestions = demoMode
+    ? store.questions.filter((q) => q.isActive !== false)
+    : await QuestionModel.find({ isActive: true }).select('section timeLimitSeconds').lean();
+
+  const grouped = new Map();
+  for (const q of activeQuestions) {
+    const sec = Number(q.section);
+    if (!Number.isFinite(sec)) continue;
+    const prev = grouped.get(sec) || { section: sec, questionCount: 0, totalSeconds: 0 };
+    prev.questionCount += 1;
+    prev.totalSeconds += Number(q.timeLimitSeconds) || 0;
+    grouped.set(sec, prev);
+  }
+  return Array.from(grouped.values()).sort((a, b) => a.section - b.section);
+}
+
+module.exports = { startExam, submitExam, getAttemptResult, getPublicExamSummary };

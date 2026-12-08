@@ -6,6 +6,7 @@ const { submitExamSchema } = require('../validators/exam.validator');
 
 const router = express.Router();
 
+router.get('/summary', examController.getSummary);
 router.post('/start', requireUser, examController.startExam);
 router.post('/:attemptId/submit', requireUser, validate(submitExamSchema), examController.submitExam);
 router.get('/:attemptId/result', requireUser, examController.getResult);

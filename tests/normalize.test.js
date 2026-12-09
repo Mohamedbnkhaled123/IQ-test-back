@@ -35,7 +35,10 @@ describe('normalize.util', () => {
     assert.equal(calculateNextAttemptPrice(1, 250, 2), 500);
     assert.equal(calculateNextAttemptPrice(2, 250, 2), 500);
     assert.equal(calculateNextAttemptPrice(10, 250, 2), 500);
+    assert.equal(calculateNextAttemptPrice(0, 300, 2), 300);
     assert.equal(calculateNextAttemptPrice(1, 300, 2), 600);
+    assert.throws(() => calculateNextAttemptPrice(0, undefined, 2));
+    assert.throws(() => calculateNextAttemptPrice(0, 300, undefined));
   });
 
   it('validates inputConstraint rules correctly', () => {

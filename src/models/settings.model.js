@@ -5,10 +5,10 @@ const settingsSchema = new mongoose.Schema(
     singletonKey: { type: String, default: 'GLOBAL_SETTINGS', unique: true },
     examTitle: {
       type: String,
-      default: 'اختبار الذكاء وتحليل الشخصية (من عمر 25 لما فوق 40 عام)',
+      default: 'اختبار الذكاء وتحليل الشخصية للبالغين',
       trim: true
     },
-    baseExamPrice: { type: Number, default: 250, min: 0 },
+    baseExamPrice: { type: Number, default: 300, min: 0 },
     retakeMultiplier: { type: Number, default: 2, min: 1 },
     iqScaleMin: { type: Number, default: 70 },
     iqScaleMax: { type: Number, default: 145 },

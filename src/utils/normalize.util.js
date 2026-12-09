@@ -21,6 +21,58 @@ function normalizeArabicText(value) {
     .toLowerCase();
 }
 
+function normalizeArabicFuzzy(value) {
+  return normalizeDigits(value)
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ذ/g, 'د')
+    .replace(/ظ/g, 'ض')
+    .replace(/ث/g, 'ت')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeArabicToken(token) {
+  let t = String(token || '').trim();
+  if (!t || /^\d+$/.test(t)) {
+    return t;
+  }
+  if (/^(وب|و|ب|ف|ل)ال/.test(t) && t.length > 5) {
+    t = t.replace(/^(وب|و|ب|ف|ل)ال/, '');
+  } else if (t.startsWith('ال') && t.length >= 4) {
+    t = t.slice(2);
+  }
+  if (t.endsWith('ء') && t.length >= 4) {
+    t = t.slice(0, -1);
+  }
+  return t;
+}
+
+function levenshteinDistance(a, b) {
+  const s1 = String(a || '');
+  const s2 = String(b || '');
+  if (s1 === s2) return 0;
+  if (!s1.length) return s2.length;
+  if (!s2.length) return s1.length;
+
+  let prev = Array.from({ length: s2.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= s1.length; i += 1) {
+    const curr = [i];
+    for (let j = 1; j <= s2.length; j += 1) {
+      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    prev = curr;
+  }
+  return prev[s2.length];
+}
+
 function normalizePhone(phone) {
   let digits = normalizeDigits(phone).replace(/\D/g, '');
   if (digits.startsWith('00200') && digits.length === 15) {
@@ -51,12 +103,16 @@ function calculateAge(dateOfBirth, referenceDate = new Date()) {
   return Math.max(0, age);
 }
 
-function calculateNextAttemptPrice(completedAttemptsCount, baseExamPrice = 250, retakeMultiplier = 2) {
+function calculateNextAttemptPrice(completedAttemptsCount, baseExamPrice, retakeMultiplier) {
   const parsedBase = Number(baseExamPrice);
-  const base = Number.isFinite(parsedBase) && parsedBase >= 0 ? parsedBase : 250;
   const parsedMult = Number(retakeMultiplier);
-  const mult = Number.isFinite(parsedMult) && parsedMult >= 1 ? parsedMult : 2;
-  return Number(completedAttemptsCount) >= 1 ? base * mult : base;
+  if (!Number.isFinite(parsedBase) || parsedBase < 0) {
+    throw new Error('Invalid baseExamPrice configuration');
+  }
+  if (!Number.isFinite(parsedMult) || parsedMult < 1) {
+    throw new Error('Invalid retakeMultiplier configuration');
+  }
+  return Number(completedAttemptsCount) >= 1 ? parsedBase * parsedMult : parsedBase;
 }
 
 function isValidInputConstraint(value, constraint = 'any') {
@@ -77,6 +133,9 @@ function isValidInputConstraint(value, constraint = 'any') {
 module.exports = {
   normalizeDigits,
   normalizeArabicText,
+  normalizeArabicFuzzy,
+  normalizeArabicToken,
+  levenshteinDistance,
   normalizePhone,
   calculateAge,
   calculateNextAttemptPrice,

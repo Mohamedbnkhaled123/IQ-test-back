@@ -6,6 +6,11 @@ const startExam = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data });
 });
 
+const saveProgress = asyncHandler(async (req, res) => {
+  const data = await examService.saveExamProgress(req.user, req.params.attemptId, req.body);
+  res.json({ success: true, data });
+});
+
 const submitExam = asyncHandler(async (req, res) => {
   const data = await examService.submitExam(req.user, req.params.attemptId, req.body.answers);
   res.json({ success: true, data });
@@ -21,4 +26,4 @@ const getSummary = asyncHandler(async (_req, res) => {
   res.json({ success: true, data });
 });
 
-module.exports = { startExam, submitExam, getResult, getSummary };
+module.exports = { startExam, saveProgress, submitExam, getResult, getSummary };

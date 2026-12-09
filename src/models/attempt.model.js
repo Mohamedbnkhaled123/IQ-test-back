@@ -20,6 +20,9 @@ const attemptSchema = new mongoose.Schema(
       required: true
     },
     purchasedByUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    currentQuestionIndex: { type: Number, default: 0, min: 0 },
+    currentQuestionStartedAt: { type: Date, default: null },
+    savedAnswers: { type: [mongoose.Schema.Types.Mixed], default: [] },
     answers: { type: [mongoose.Schema.Types.Mixed], default: [] },
     sectionScores: {
       section1: { type: sectionScoreSchema, default: () => ({ earned: 0, max: 0 }) },

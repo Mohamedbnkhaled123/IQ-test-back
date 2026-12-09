@@ -8,10 +8,17 @@ const answerItemSchema = z.object({
   solved: z.boolean().optional()
 });
 
+const saveProgressSchema = z.object({
+  currentQuestionIndex: z.number().int().min(0),
+  answer: answerItemSchema.optional(),
+  questionStarted: z.boolean().optional()
+});
+
 const submitExamSchema = z.object({
   answers: z.array(answerItemSchema).default([])
 });
 
 module.exports = {
+  saveProgressSchema,
   submitExamSchema
 };

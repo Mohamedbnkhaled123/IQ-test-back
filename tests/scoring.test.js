@@ -1,6 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { scoreExam, calculateIqScore, classifyIq } = require('../src/services/scoring/scoring.engine');
+const textStrategy = require('../src/services/scoring/text.strategy');
 const { PERSONALITY_TRAITS } = require('../src/services/scoring/personality.aggregator');
 
 function makeSection4Questions(q3Active = false, q5Active = false) {
@@ -83,5 +84,69 @@ describe('scoring.engine & personality.aggregator', () => {
     const resPrimary = scoreExam({ questions: makeSection4Questions(true, false), answers: activeAnswers });
     const egoPrimary = resPrimary.personalityProfile.find((t) => t.traitName === 'التمركز حول الذات');
     assert.equal(egoPrimary.traitValue, 'منخفض');
+  });
+
+  it('grades Arabic descriptive text answers with spelling/hamza/phrase tolerance while keeping numeric questions strict', () => {
+    const qNumbers = { questionType: 'text', inputConstraint: 'numbers_only', points: 2, acceptedAnswers: ['12'] };
+    assert.equal(textStrategy.grade(qNumbers, { answer: '١٢' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qNumbers, { answer: '13' }).isCorrect, false);
+
+    const qLock = { questionType: 'text', inputConstraint: 'numbers_only', points: 3, acceptedAnswers: ['093'] };
+    assert.equal(textStrategy.grade(qLock, { answer: '٠٩٣' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qLock, { answer: '93' }).isCorrect, false);
+
+    const qDigitsSet = { questionType: 'text', inputConstraint: 'any', points: 2, acceptedAnswers: ['0123456789'] };
+    assert.equal(textStrategy.grade(qDigitsSet, { answer: '1234567890' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qDigitsSet, { answer: '0, 1, 2, 3, 4, 5, 6, 7, 8, 9' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qDigitsSet, { answer: '12345' }).isCorrect, false);
+
+    const qOrderedAny = { questionType: 'text', inputConstraint: 'any', points: 2, acceptedAnswers: ['12345'] };
+    assert.equal(textStrategy.grade(qOrderedAny, { answer: '54321' }).isCorrect, false);
+
+    const qChimney = {
+      questionType: 'text',
+      inputConstraint: 'letters_only',
+      points: 2,
+      acceptedAnswers: ['النظيف', 'الذي لم يتسخ وجهه']
+    };
+    assert.equal(textStrategy.grade(qChimney, { answer: 'الذي لم يتسخ وجه' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'الذي ما يتسخ وجهه' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'الذي لا يتسخ وجهه' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'الذي مش متسخ وجهه' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'النضيف' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'الذي اتسخ وجهه' }).isCorrect, false);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'غير نظيف' }).isCorrect, false);
+    assert.equal(textStrategy.grade(qChimney, { answer: 'مش نضيف' }).isCorrect, false);
+
+    const qWater = { questionType: 'text', inputConstraint: 'letters_only', points: 2, acceptedAnswers: ['الماء'] };
+    assert.equal(textStrategy.grade(qWater, { answer: 'ماء' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qWater, { answer: 'الم' }).isCorrect, false);
+
+    const qBasket = {
+      questionType: 'text',
+      inputConstraint: 'any',
+      points: 2,
+      acceptedAnswers: ['احدهم اخذ بيضتين في السلة', 'اخذ السلة']
+    };
+    assert.equal(textStrategy.grade(qBasket, { answer: 'أحدنا أخد السلة بالبيض' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qBasket, { answer: 'أخد بيضتين' }).isCorrect, false);
+
+    const qGuard = {
+      questionType: 'text',
+      inputConstraint: 'any',
+      points: 2,
+      acceptedAnswers: ['لانه كان نائم']
+    };
+    assert.equal(textStrategy.grade(qGuard, { answer: 'لأنه كان نائما' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qGuard, { answer: 'لأنه كان نايماً' }).isCorrect, true);
+
+    const qMatchstick = {
+      questionType: 'text',
+      inputConstraint: 'letters_only',
+      points: 2,
+      acceptedAnswers: ['عود الثقاب']
+    };
+    assert.equal(textStrategy.grade(qMatchstick, { answer: 'عود تقاب' }).isCorrect, true);
+    assert.equal(textStrategy.grade(qMatchstick, { answer: 'الشمعة' }).isCorrect, false);
   });
 });

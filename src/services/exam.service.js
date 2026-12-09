@@ -7,6 +7,7 @@ const { AppError } = require('../utils/app-error');
 const { toStudentQuestionDTO, toFinalResultDTO } = require('../utils/sanitizer.util');
 const { getOrCreateSettings, reserveAvailableGrant, consumeGrant, createGrant } = require('./grant.service');
 const { scoreExam } = require('./scoring/scoring.engine');
+const { resolveResumeState, mergeAnswers, saveExamProgress } = require('./exam-progress.service');
 const { store, encodeDemoResultId, decodeDemoResultId } = require('./demo-store.service');
 
 function startDemoExam(user) {
@@ -60,38 +61,61 @@ async function reserveOrCreatePreviewGrant(user, GrantModel, deps) {
   return grant;
 }
 
+async function buildResumedExamResponse(existingInProgress, user, models, deps) {
+  const [settings, questions] = await Promise.all([
+    models.getSettingsFn(),
+    models.QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
+  ]);
+  const now = deps.now ? new Date(deps.now) : new Date();
+  const resumeState = resolveResumeState(existingInProgress, questions, now);
+  if (resumeState.changed && typeof models.AttemptModel.findOneAndUpdate === 'function') {
+    await models.AttemptModel.findOneAndUpdate(
+      { _id: existingInProgress._id, userId: user._id, status: 'in_progress' },
+      {
+        $set: {
+          currentQuestionIndex: resumeState.currentQuestionIndex,
+          currentQuestionStartedAt: resumeState.currentQuestionStartedAt,
+          savedAnswers: resumeState.savedAnswers
+        }
+      }
+    );
+  }
+  return {
+    attemptId: existingInProgress._id,
+    grantId: existingInProgress.grantId,
+    startedAt: existingInProgress.startedAt,
+    examTitle: settings.examTitle,
+    resumed: true,
+    currentQuestionIndex: resumeState.currentQuestionIndex,
+    remainingSeconds: resumeState.remainingSeconds,
+    questionStarted: resumeState.questionStarted,
+    readyToSubmit: resumeState.readyToSubmit,
+    savedAnswers: resumeState.savedAnswers,
+    questions: questions.map(toStudentQuestionDTO)
+  };
+}
+
 async function startExam(user, deps = {}) {
   if (env.demoNoDbMode && !deps.ExamGrant) {
     return startDemoExam(user);
   }
-  const GrantModel = deps.ExamGrant || ExamGrant;
-  const QuestionModel = deps.Question || Question;
-  const AttemptModel = deps.Attempt || Attempt;
-  const getSettingsFn = deps.getOrCreateSettings || getOrCreateSettings;
-
-  const existingInProgress = await AttemptModel.findOne({ userId: user._id, status: 'in_progress' });
+  const models = {
+    GrantModel: deps.ExamGrant || ExamGrant,
+    QuestionModel: deps.Question || Question,
+    AttemptModel: deps.Attempt || Attempt,
+    getSettingsFn: deps.getOrCreateSettings || getOrCreateSettings
+  };
+  const existingInProgress = await models.AttemptModel.findOne({ userId: user._id, status: 'in_progress' });
   if (existingInProgress) {
-    const [settings, questions] = await Promise.all([
-      getSettingsFn(),
-      QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
-    ]);
-    return {
-      attemptId: existingInProgress._id,
-      grantId: existingInProgress.grantId,
-      startedAt: existingInProgress.startedAt,
-      examTitle: settings.examTitle,
-      resumed: true,
-      questions: questions.map(toStudentQuestionDTO)
-    };
+    return buildResumedExamResponse(existingInProgress, user, models, deps);
   }
-
-  const grant = await reserveOrCreatePreviewGrant(user, GrantModel, deps);
+  const grant = await reserveOrCreatePreviewGrant(user, models.GrantModel, deps);
   try {
     const [settings, questions] = await Promise.all([
-      getSettingsFn(),
-      QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
+      models.getSettingsFn(),
+      models.QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
     ]);
-    const attempt = await AttemptModel.create({
+    const attempt = await models.AttemptModel.create({
       userId: user._id,
       attemptNumber: (user.completedAttemptsCount || 0) + 1,
       status: 'in_progress',
@@ -108,9 +132,23 @@ async function startExam(user, deps = {}) {
       questions: questions.map(toStudentQuestionDTO)
     };
   } catch (err) {
-    await GrantModel.findByIdAndUpdate(grant._id, { $set: { status: 'available' } });
+    await models.GrantModel.findByIdAndUpdate(grant._id, { $set: { status: 'available' } });
     throw err;
   }
+}
+
+function buildSubmissionPayload(scored) {
+  return {
+    answers: scored.gradedAnswers,
+    sectionScores: scored.sectionScores,
+    rawScore: scored.rawScore,
+    maxScore: scored.maxScore,
+    iqScore: scored.iqScore,
+    iqClassification: scored.iqClassification,
+    personalityProfile: scored.personalityProfile,
+    status: 'submitted',
+    submittedAt: new Date()
+  };
 }
 
 async function submitExam(user, attemptId, answers, deps = {}) {
@@ -128,27 +166,15 @@ async function submitExam(user, attemptId, answers, deps = {}) {
   if (attempt.status === 'submitted') {
     throw new AppError('تم تسليم هذا الاختبار بالفعل', 409, 'ALREADY_SUBMITTED');
   }
-
   const [settings, questions] = await Promise.all([
     getSettingsFn(),
     QuestionModel.find({ isActive: true }).sort({ section: 1, order: 1 })
   ]);
-  const scored = scoreExam({ questions, answers, settings });
-  const updatePayload = {
-    answers: scored.gradedAnswers,
-    sectionScores: scored.sectionScores,
-    rawScore: scored.rawScore,
-    maxScore: scored.maxScore,
-    iqScore: scored.iqScore,
-    iqClassification: scored.iqClassification,
-    personalityProfile: scored.personalityProfile,
-    status: 'submitted',
-    submittedAt: new Date()
-  };
-
+  const combinedAnswers = mergeAnswers(attempt.savedAnswers, answers);
+  const scored = scoreExam({ questions, answers: combinedAnswers, settings });
   const finalized = await AttemptModel.findOneAndUpdate(
     { _id: attemptId, userId: user._id, status: 'in_progress' },
-    { $set: updatePayload },
+    { $set: buildSubmissionPayload(scored) },
     { new: true }
   );
   if (!finalized) {
@@ -200,4 +226,4 @@ async function getPublicExamSummary(deps = {}) {
   return Array.from(grouped.values()).sort((a, b) => a.section - b.section);
 }
 
-module.exports = { startExam, submitExam, getAttemptResult, getPublicExamSummary };
+module.exports = { startExam, saveExamProgress, submitExam, getAttemptResult, getPublicExamSummary };

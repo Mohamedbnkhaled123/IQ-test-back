@@ -8,6 +8,7 @@ const { toStudentQuestionDTO, toFinalResultDTO } = require('../utils/sanitizer.u
 const { getOrCreateSettings, reserveAvailableGrant, consumeGrant, createGrant } = require('./grant.service');
 const { scoreExam } = require('./scoring/scoring.engine');
 const { resolveResumeState, mergeAnswers, saveExamProgress } = require('./exam-progress.service');
+const { buildTemporaryAnswerBreakdown } = require('./exam-review.helper');
 const { store, encodeDemoResultId, decodeDemoResultId } = require('./demo-store.service');
 
 function startDemoExam(user) {
@@ -35,7 +36,8 @@ function submitDemoExam(user, answers) {
     maxScore: scored.maxScore,
     iqScore: scored.iqScore,
     iqClassification: scored.iqClassification,
-    personalityProfile: scored.personalityProfile
+    personalityProfile: scored.personalityProfile,
+    answerBreakdown: buildTemporaryAnswerBreakdown(scored.gradedAnswers, activeQuestions)
   };
   const attemptId = encodeDemoResultId(resultDto);
   resultDto.attemptId = attemptId;
@@ -204,7 +206,13 @@ async function getAttemptResult(user, attemptId) {
   if (attempt.status !== 'submitted') {
     throw new AppError('لم يتم تسليم الاختبار بعد', 400, 'NOT_SUBMITTED');
   }
-  return toFinalResultDTO(attempt, attempt.userId);
+  const dto = toFinalResultDTO(attempt, attempt.userId);
+  if (process.env.HIDE_RESULT_REVIEW !== 'true') {
+    const qIds = (attempt.answers || []).map((a) => a.questionId).filter(Boolean);
+    const questions = qIds.length ? await Question.find({ _id: { $in: qIds } }).lean() : [];
+    dto.answerBreakdown = buildTemporaryAnswerBreakdown(attempt.answers, questions);
+  }
+  return dto;
 }
 
 async function getPublicExamSummary(deps = {}) {

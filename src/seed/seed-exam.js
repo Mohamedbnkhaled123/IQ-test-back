@@ -373,6 +373,19 @@ const SECTION_3_QUESTIONS = [
     order: 2,
     questionType: 'text',
     inputConstraint: 'numbers_only',
+    timeLimitSeconds: 45,
+    points: 3,
+    prompt:
+      'إذا كان لديك مبلغ بقيمة 12.000 ووزعت منه مبلغ بقيمة 3.000 على أحد أفراد أسرتك.. فما هي النسبة المئوية للمبلغ المتبقي معك؟',
+    acceptedAnswers: ['75'],
+    adminNote: 'المتبقي = 9000 من أصل 12000 = 75%'
+  }),
+  makeQuestion({
+    section: 3,
+    sectionTitle: S3_TITLE,
+    order: 3,
+    questionType: 'text',
+    inputConstraint: 'numbers_only',
     timeLimitSeconds: 30,
     points: 3,
     prompt: 'خمس آلات تستغرق 5 دقائق لإنتاج 5 قمصان، فكم دقيقة تحتاج 100 آلة لإنتاج 100 قميص؟',
@@ -381,7 +394,7 @@ const SECTION_3_QUESTIONS = [
   makeQuestion({
     section: 3,
     sectionTitle: S3_TITLE,
-    order: 3,
+    order: 4,
     questionType: 'mcq',
     inputConstraint: 'any',
     timeLimitSeconds: 30,
@@ -396,7 +409,20 @@ const SECTION_3_QUESTIONS = [
   makeQuestion({
     section: 3,
     sectionTitle: S3_TITLE,
-    order: 4,
+    order: 5,
+    questionType: 'text',
+    inputConstraint: 'numbers_only',
+    timeLimitSeconds: 45,
+    points: 3,
+    prompt:
+      'بدأ الاجتماع في الشركة في تمام الساعة 9:45 ص وانتهى في تمام الساعة 11:20 ص، فما هي مدة الاجتماع بالدقائق؟',
+    acceptedAnswers: ['95'],
+    adminNote: 'من 9:45 إلى 11:20 = ساعة و35 دقيقة = 95 دقيقة'
+  }),
+  makeQuestion({
+    section: 3,
+    sectionTitle: S3_TITLE,
+    order: 6,
     questionType: 'text',
     inputConstraint: 'numbers_only',
     timeLimitSeconds: 30,
@@ -408,7 +434,7 @@ const SECTION_3_QUESTIONS = [
   makeQuestion({
     section: 3,
     sectionTitle: S3_TITLE,
-    order: 5,
+    order: 7,
     questionType: 'text',
     inputConstraint: 'numbers_only',
     timeLimitSeconds: 30,
@@ -420,7 +446,19 @@ const SECTION_3_QUESTIONS = [
   makeQuestion({
     section: 3,
     sectionTitle: S3_TITLE,
-    order: 6,
+    order: 8,
+    questionType: 'text',
+    inputConstraint: 'numbers_only',
+    timeLimitSeconds: 45,
+    points: 3,
+    prompt: 'إذا كان ثمن 5 أقلام يساوي 75 ج، فكم ثمن 8 أقلام من النوع نفسه؟',
+    acceptedAnswers: ['120'],
+    adminNote: 'ثمن القلم = 75 ÷ 5 = 15 ج، وثمن 8 أقلام = 8 × 15 = 120 ج'
+  }),
+  makeQuestion({
+    section: 3,
+    sectionTitle: S3_TITLE,
+    order: 9,
     questionType: 'text',
     inputConstraint: 'numbers_only',
     timeLimitSeconds: 30,
@@ -431,11 +469,11 @@ const SECTION_3_QUESTIONS = [
   makeQuestion({
     section: 3,
     sectionTitle: S3_TITLE,
-    order: 7,
+    order: 10,
     questionType: 'text',
     inputConstraint: 'numbers_only',
     timeLimitSeconds: 150,
-    points: 3,
+    points: 2,
     imageUrl: '/exam-images/s3_q7_lock.jpg',
     prompt: 'أجب عن اللغز الآتي (ما هو الرقم السري للقفل؟)',
     acceptedAnswers: ['093']
